@@ -40,7 +40,7 @@ const locationSchema = z.object({
     lat: z.number(),
     lng: z.number(),
   }),
-  photo: z.any().optional().transform(fileList => fileList?.[0]),
+  photo: z.any().optional(),
 });
 
 type LocationFormData = z.infer<typeof locationSchema>;
@@ -87,10 +87,6 @@ export default function SubmitPage() {
           };
           setMapCenter(coords);
           setValue('coordinates', coords, { shouldValidate: true, shouldDirty: true });
-          toast({
-            title: 'Location Found',
-            description: 'Your current location has been set as the default.',
-          });
         },
         () => {
           toast({
@@ -101,7 +97,8 @@ export default function SubmitPage() {
         }
       );
     }
-  }, [setValue, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setValue]);
 
   const handleCoordChange = (coords: Coordinate) => {
     setValue('coordinates', coords, { shouldValidate: true, shouldDirty: true });
@@ -142,43 +139,58 @@ export default function SubmitPage() {
     if (!user) return;
     setIsSubmitting(true);
 
-    let compressedPhoto: File | undefined = undefined;
-    if (data.photo) {
-      try {
-        const options = {
-          maxSizeMB: 1,
-          maxWidthOrHeight: 1920,
-          useWebWorker: true,
-        };
-        compressedPhoto = await imageCompression(data.photo, options);
-      } catch (error) {
-        console.error('Image compression failed:', error);
-        toast({
-          title: 'Image Processing Failed',
-          description: 'Could not process the image. Please try another one.',
-          variant: 'destructive',
-        });
-        setIsSubmitting(false);
-        return;
-      }
-    }
+    try {
+      let photoToSubmit: File | undefined = undefined;
 
-    const result = await submitLocation({ ...data, photo: compressedPhoto }, user);
-    
-    if (result.success) {
-      toast({
-        title: 'Submission Successful',
-        description: 'Your haunted location is now pending review. Thank you!',
-      });
-      router.push('/');
-    } else {
-      toast({
+      if (data.photo && data.photo.length > 0) {
+        const imageFile = data.photo[0];
+        try {
+          const options = {
+            maxSizeMB: 1,
+            maxWidthOrHeight: 1920,
+            useWebWorker: true,
+          };
+          photoToSubmit = await imageCompression(imageFile, options);
+        } catch (error) {
+          console.error('Image compression failed:', error);
+          toast({
+            title: 'Image Processing Failed',
+            description: 'Could not process the image. Please try another one.',
+            variant: 'destructive',
+          });
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      const submissionData = {
+        name: data.name,
+        story: data.story,
+        category: data.category,
+        coordinates: data.coordinates,
+        photo: photoToSubmit,
+      };
+
+      const result = await submitLocation(submissionData, user);
+      
+      if (result.success) {
+        toast({
+          title: 'Submission Successful',
+          description: 'Your haunted location is now pending review. Thank you!',
+        });
+        router.push('/');
+      } else {
+        throw new Error(result.message);
+      }
+    } catch (error: any) {
+       toast({
         title: 'Submission Failed',
-        description: result.message,
+        description: error.message || 'An unknown error occurred.',
         variant: 'destructive',
       });
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   if (loading || !user) {
