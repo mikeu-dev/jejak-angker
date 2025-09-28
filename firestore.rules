@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Allow public read access for approved locations
+    match /locations/{locationId} {
+      allow get: if resource.data.status == 'approved';
+      allow list: if resource.data.status == 'approved';
+
+      // Allow authenticated users to create new locations (pending review)
+      allow create: if request.auth != null && request.resource.data.status == 'pending';
+
+      // Allow authenticated users to vote on any location
+      // This is handled in a subcollection
+      allow update: if false; // Disallow direct updates to the location document for votes
+      allow delete: if false; // Disallow deleting locations
+    }
+
+    match /locations/{locationId}/votes/{userId} {
+       // Allow authenticated users to cast a vote, but not read/change existing votes
+       allow read, update, delete: if false;
+       allow create: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
