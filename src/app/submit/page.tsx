@@ -1,3 +1,4 @@
+
 'use client';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
@@ -38,7 +39,7 @@ const locationSchema = z.object({
     lat: z.number(),
     lng: z.number(),
   }),
-  photo: z.instanceof(FileList).optional().transform(fileList => fileList?.[0]),
+  photo: z.any().optional().transform(fileList => fileList?.[0]),
 });
 
 type LocationFormData = z.infer<typeof locationSchema>;
