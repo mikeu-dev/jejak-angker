@@ -5,22 +5,23 @@ service cloud.firestore {
 
     // Allow public read access for approved locations
     match /locations/{locationId} {
-      allow get: if resource.data.status == 'approved';
-      allow list: if resource.data.status == 'approved';
+      allow read: if resource.data.status == 'approved';
 
-      // Allow authenticated users to create new locations (pending review)
-      allow create: if request.auth != null && request.resource.data.status == 'pending';
+      // Allow authenticated users to create a new location submission
+      allow create: if request.auth != null && request.resource.data.submittedBy == request.auth.uid;
 
-      // Allow authenticated users to vote on any location
-      // This is handled in a subcollection
-      allow update: if false; // Disallow direct updates to the location document for votes
-      allow delete: if false; // Disallow deleting locations
+      // Allow users to vote
+      match /votes/{userId} {
+        // A user can only vote for themselves, and only once.
+        allow create: if request.auth != null && request.auth.uid == userId && !exists(path);
+      }
     }
 
-    match /locations/{locationId}/votes/{userId} {
-       // Allow authenticated users to cast a vote, but not read/change existing votes
-       allow read, update, delete: if false;
-       allow create: if request.auth != null && request.auth.uid == userId;
-    }
+    // Allow the original submitter to update their submission (future use)
+    // or an admin to approve/reject submissions
+    // For now, we are keeping updates restricted.
+    // match /locations/{locationId} {
+    //   allow update: if request.auth != null && request.auth.uid == resource.data.submittedBy;
+    // }
   }
 }
