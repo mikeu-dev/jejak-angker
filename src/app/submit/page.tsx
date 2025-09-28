@@ -43,12 +43,15 @@ const locationSchema = z.object({
 
 type LocationFormData = z.infer<typeof locationSchema>;
 
+const defaultCoordinates = { lat: -6.2088, lng: 106.8456 }; // Jakarta
+
 export default function SubmitPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingStory, setIsGeneratingStory] = useState(false);
+  const [mapCenter] = useState<Coordinate>(defaultCoordinates);
 
   const {
     register,
@@ -60,7 +63,7 @@ export default function SubmitPage() {
   } = useForm<LocationFormData>({
     resolver: zodResolver(locationSchema),
     defaultValues: {
-      coordinates: { lat: -6.2088, lng: 106.8456 }, // Default to Jakarta
+      coordinates: defaultCoordinates,
     },
   });
   
@@ -73,7 +76,7 @@ export default function SubmitPage() {
   }, [user, loading, router]);
 
   const handleCoordChange = (coords: Coordinate) => {
-    setValue('coordinates', coords, { shouldValidate: true });
+    setValue('coordinates', coords, { shouldValidate: true, shouldDirty: true });
   };
   
   const handleGenerateStory = async () => {
@@ -198,7 +201,7 @@ export default function SubmitPage() {
                   <InteractiveMap 
                     isPickerMode={true} 
                     onCoordChange={handleCoordChange} 
-                    center={watchedCoordinates}
+                    center={mapCenter}
                     zoom={12}
                     />
                 </div>
