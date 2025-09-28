@@ -30,6 +30,7 @@ import { GhostIcon } from '@/components/icons/ghost-icon';
 import { generateSpookyStory } from '@/ai/flows/generate-spooky-story';
 import { InteractiveMap } from '@/components/interactive-map';
 import type { Coordinate } from '@/lib/types';
+import imageCompression from 'browser-image-compression';
 
 const locationSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters'),
@@ -114,7 +115,30 @@ export default function SubmitPage() {
   const onSubmit = async (data: LocationFormData) => {
     if (!user) return;
     setIsSubmitting(true);
-    const result = await submitLocation(data, user);
+
+    let compressedPhoto: File | undefined = undefined;
+    if (data.photo) {
+      try {
+        const options = {
+          maxSizeMB: 1,
+          maxWidthOrHeight: 1920,
+          useWebWorker: true,
+        };
+        compressedPhoto = await imageCompression(data.photo, options);
+      } catch (error) {
+        console.error('Image compression failed:', error);
+        toast({
+          title: 'Image Processing Failed',
+          description: 'Could not process the image. Please try another one.',
+          variant: 'destructive',
+        });
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    const result = await submitLocation({ ...data, photo: compressedPhoto }, user);
+    
     if (result.success) {
       toast({
         title: 'Submission Successful',
