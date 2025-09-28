@@ -33,12 +33,12 @@ import type { Coordinate } from '@/lib/types';
 const locationSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters'),
   story: z.string().optional(),
-  category: z.enum(['ghost', 'haunted-house', 'creature', 'other']),
+  category: z.enum(['ghost', 'haunted-house', 'creature', 'other'], {required_error: "Please select a category"}),
   coordinates: z.object({
     lat: z.number(),
     lng: z.number(),
   }),
-  photo: z.instanceof(File).optional(),
+  photo: z.instanceof(FileList).optional().transform(fileList => fileList?.[0]),
 });
 
 type LocationFormData = z.infer<typeof locationSchema>;
@@ -188,7 +188,7 @@ export default function SubmitPage() {
                 </div>
                 
                 <div>
-                  <Label htmlFor="photo">Photo</Label>
+                  <Label htmlFor="photo">Photo (Optional)</Label>
                   <Input id="photo" type="file" accept="image/*" {...register('photo')} />
                 </div>
               </div>

@@ -39,7 +39,7 @@ export async function getApprovedLocations(): Promise<HauntedLocation[]> {
 export async function submitLocation(
   data: {
     name: string;
-    story: string;
+    story?: string;
     category: HauntedLocation['category'];
     coordinates: Coordinate;
     photo?: File;
@@ -53,14 +53,17 @@ export async function submitLocation(
 
   try {
     let photoUrl = '';
-    if (data.photo) {
+    if (data.photo && data.photo.size > 0) {
       const storageRef = ref(storage, `locations/${user.uid}/${Date.now()}_${data.photo.name}`);
       const snapshot = await uploadBytes(storageRef, data.photo);
       photoUrl = await getDownloadURL(snapshot.ref);
     }
 
     await addDoc(collection(firestore, 'locations'), {
-      ...data,
+      name: data.name,
+      story: data.story || '',
+      category: data.category,
+      coordinates: data.coordinates,
       photoUrl,
       status: 'pending',
       serem_votes: 0,
