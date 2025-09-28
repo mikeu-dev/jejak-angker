@@ -1,0 +1,229 @@
+'use client';
+import { useAuth } from '@/hooks/use-auth';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { z } from 'zod';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { submitLocation } from '@/lib/firebase-actions';
+import { GhostIcon } from '@/components/icons/ghost-icon';
+import { generateSpookyStory } from '@/ai/flows/generate-spooky-story';
+import { InteractiveMap } from '@/components/interactive-map';
+import type { Coordinate } from '@/lib/types';
+
+const locationSchema = z.object({
+  name: z.string().min(3, 'Name must be at least 3 characters'),
+  story: z.string().optional(),
+  category: z.enum(['ghost', 'haunted-house', 'creature', 'other']),
+  coordinates: z.object({
+    lat: z.number(),
+    lng: z.number(),
+  }),
+  photo: z.instanceof(File).optional(),
+});
+
+type LocationFormData = z.infer<typeof locationSchema>;
+
+export default function SubmitPage() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingStory, setIsGeneratingStory] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<LocationFormData>({
+    resolver: zodResolver(locationSchema),
+    defaultValues: {
+      coordinates: { lat: -6.2088, lng: 106.8456 }, // Default to Jakarta
+    },
+  });
+  
+  const watchedCoordinates = watch('coordinates');
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push('/login');
+    }
+  }, [user, loading, router]);
+
+  const handleCoordChange = (coords: Coordinate) => {
+    setValue('coordinates', coords, { shouldValidate: true });
+  };
+  
+  const handleGenerateStory = async () => {
+    const locationName = watch('name');
+    if (!locationName) {
+      toast({
+        title: 'Location Name Required',
+        description: 'Please enter a location name before generating a story.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setIsGeneratingStory(true);
+    try {
+      const result = await generateSpookyStory({ locationName });
+      setValue('story', result.spookyStory);
+      toast({
+        title: 'Story Generated!',
+        description: 'A spooky tale has been woven for your location.',
+      });
+    } catch (error) {
+      console.error('Failed to generate story:', error);
+      toast({
+        title: 'Generation Failed',
+        description: 'Could not generate a story. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGeneratingStory(false);
+    }
+  };
+
+
+  const onSubmit = async (data: LocationFormData) => {
+    if (!user) return;
+    setIsSubmitting(true);
+    const result = await submitLocation(data, user);
+    if (result.success) {
+      toast({
+        title: 'Submission Successful',
+        description: 'Your haunted location is now pending review. Thank you!',
+      });
+      router.push('/');
+    } else {
+      toast({
+        title: 'Submission Failed',
+        description: result.message,
+        variant: 'destructive',
+      });
+    }
+    setIsSubmitting(false);
+  };
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center">
+        <GhostIcon className="h-24 w-24 animate-pulse text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="container py-12">
+      <Card className="mx-auto max-w-4xl">
+        <CardHeader>
+          <CardTitle className="font-headline text-3xl">Submit a Haunted Location</CardTitle>
+          <CardDescription>
+            Share your discovery with the Ghostmapper community. New submissions will be reviewed before appearing on the map.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+            <div className="grid gap-8 md:grid-cols-2">
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="name">Location Name</Label>
+                  <Input id="name" {...register('name')} />
+                  {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
+                </div>
+
+                <div>
+                  <Label htmlFor="category">Category</Label>
+                   <Controller
+                    name="category"
+                    control={control}
+                    render={({ field }) => (
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="haunted-house">Haunted House</SelectItem>
+                          <SelectItem value="ghost">Ghost Sighting</SelectItem>
+                          <SelectItem value="creature">Mythical Creature</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.category && <p className="text-sm text-destructive">{errors.category.message}</p>}
+                </div>
+                
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <Label htmlFor="story">Spooky Story</Label>
+                    <Button type="button" size="sm" variant="outline" onClick={handleGenerateStory} disabled={isGeneratingStory}>
+                      {isGeneratingStory ? 'Generating...' : '✨ Auto-generate'}
+                    </Button>
+                  </div>
+                  <Textarea id="story" {...register('story')} rows={8} placeholder="Share the tale of this haunted place..." />
+                  <p className="text-xs text-muted-foreground mt-1">Leave blank and auto-generate for an AI-powered spooky story!</p>
+                </div>
+                
+                <div>
+                  <Label htmlFor="photo">Photo</Label>
+                  <Input id="photo" type="file" accept="image/*" {...register('photo')} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Coordinates</Label>
+                <div className="h-64 w-full rounded-md border overflow-hidden">
+                  <InteractiveMap 
+                    isPickerMode={true} 
+                    onCoordChange={handleCoordChange} 
+                    center={watchedCoordinates}
+                    zoom={12}
+                    />
+                </div>
+                <p className="text-xs text-muted-foreground text-center">Click on the map to set coordinates.</p>
+                <div className="flex gap-4">
+                  <div>
+                    <Label htmlFor="lat">Latitude</Label>
+                    <Input id="lat" type="number" step="any" value={watchedCoordinates.lat.toFixed(6)} readOnly disabled />
+                  </div>
+                  <div>
+                    <Label htmlFor="lng">Longitude</Label>
+                    <Input id="lng" type="number" step="any" value={watchedCoordinates.lng.toFixed(6)} readOnly disabled />
+                  </div>
+                </div>
+                {errors.coordinates && <p className="text-sm text-destructive">Please select coordinates on the map.</p>}
+              </div>
+
+            </div>
+
+            <Button type="submit" disabled={isSubmitting || isGeneratingStory} className="w-full md:w-auto">
+              {isSubmitting ? 'Submitting...' : 'Submit for Review'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

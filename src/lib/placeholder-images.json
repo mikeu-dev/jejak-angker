@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "about-ghost",
+      "description": "A spooky ghost illustration for the about page",
+      "imageUrl": "https://images.unsplash.com/photo-1665028464248-f29dcbccdad5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxnaG9zdCUyMGlsbHVzdHJhdGlvbnxlbnwwfHx8fDE3NTkwNzY4MzN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "ghost illustration"
+    }
+  ]
 }
