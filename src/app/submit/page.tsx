@@ -53,7 +53,7 @@ export default function SubmitPage() {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingStory, setIsGeneratingStory] = useState(false);
-  const [mapCenter] = useState<Coordinate>(defaultCoordinates);
+  const [mapCenter, setMapCenter] = useState<Coordinate>(defaultCoordinates);
 
   const {
     register,
@@ -76,6 +76,32 @@ export default function SubmitPage() {
       router.push('/login');
     }
   }, [user, loading, router]);
+  
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const coords = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          };
+          setMapCenter(coords);
+          setValue('coordinates', coords, { shouldValidate: true, shouldDirty: true });
+          toast({
+            title: 'Location Found',
+            description: 'Your current location has been set as the default.',
+          });
+        },
+        () => {
+          toast({
+            title: 'Could Not Get Location',
+            description: 'Defaulting to Jakarta. You can still pick a location manually.',
+            variant: 'destructive',
+          });
+        }
+      );
+    }
+  }, [setValue, toast]);
 
   const handleCoordChange = (coords: Coordinate) => {
     setValue('coordinates', coords, { shouldValidate: true, shouldDirty: true });
